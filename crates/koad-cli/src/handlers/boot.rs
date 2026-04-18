@@ -109,6 +109,7 @@ pub async fn handle_boot_command(opts: BootOptions, config: &KoadConfig) -> Resu
 
     // 3. Citadel Handshake (Lease + Telemetry)
     let mut session_id = format!("local-fallback-{}", uuid::Uuid::new_v4());
+    let mut session_token = String::from("NONE");
     let citadel_connect_result =
         CitadelSessionClient::connect(config.network.citadel_grpc_addr.clone()).await;
 
@@ -137,7 +138,9 @@ pub async fn handle_boot_command(opts: BootOptions, config: &KoadConfig) -> Resu
             match citadel.create_lease(lease_req).await
             {
                 Ok(lease_resp) => {
-                    session_id = lease_resp.into_inner().session_id;
+                    let inner = lease_resp.into_inner();
+                    session_id = inner.session_id;
+                    session_token = inner.token;
                 }
                 Err(e) => {
                     is_degraded = true;
@@ -174,6 +177,7 @@ pub async fn handle_boot_command(opts: BootOptions, config: &KoadConfig) -> Resu
 
         // Output the actual eval strings (hidden but necessary for eval $(...))
         println!("export KOAD_SESSION_ID=\"{}\"", session_id);
+        println!("export KOAD_SESSION_TOKEN=\"{}\"", session_token);
         println!("export KOAD_BODY_ID=\"{}\"", body_id);
         println!("export KOAD_CONTEXT_FILE=\"{}\"", context_file.display());
         println!("export KOAD_AGENT_NAME=\"{}\"", agent);

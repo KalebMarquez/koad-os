@@ -40,6 +40,16 @@ pub fn authenticated_request<T>(payload: T) -> tonic::Request<T> {
             req.metadata_mut().insert("x-session-id", val);
         }
     }
+    if let Ok(token) = env::var("KOAD_SESSION_TOKEN") {
+        if let Ok(val) = token.parse::<tonic::metadata::MetadataValue<tonic::metadata::Ascii>>() {
+            req.metadata_mut().insert("x-session-token", val);
+        }
+    }
+    if let Ok(actor) = env::var("KOAD_AGENT_NAME") {
+        if let Ok(val) = actor.parse::<tonic::metadata::MetadataValue<tonic::metadata::Ascii>>() {
+            req.metadata_mut().insert("x-actor", val);
+        }
+    }
     req
 }
 
