@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM rust:1.81-slim-bookworm as builder
+FROM rust:1.88-slim-bookworm as builder
 
 # Install dependencies for compilation (including protoc for gRPC)
 RUN apt-get update && apt-get install -y \
@@ -15,6 +15,7 @@ COPY Cargo.toml ./
 
 # Copy all crates (koad-cass depends on most of them)
 COPY crates ./crates
+COPY proto ./proto
 
 # Build koad-cass in release mode
 RUN cargo build --release -p koad-cass
@@ -44,8 +45,10 @@ COPY --from=builder --chown=koad:koad /usr/src/koad-os/target/release/koad-cass 
 ENV KOADOS_URL_REDIS="redis://citadel-redis:6379"
 ENV KOADOS_URL_QDRANT="http://qdrant:6333"
 ENV RUST_LOG="info"
+ENV KOADOS_HOME="/app"
 
 # Expose gRPC port
 EXPOSE 50051
 
-CMD ["/app/koad-cass"]
+# Ensure runtime directories exist before launch (volumes may start empty)
+CMD ["sh", "-c", "mkdir -p /app/data/db /app/config /app/logs /app/run && /app/koad-cass"]

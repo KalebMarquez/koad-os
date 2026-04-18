@@ -19,9 +19,32 @@ pub struct KoadDB {
 
 impl KoadDB {
     pub fn new(path: &Path) -> Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).context("Failed to create DB directory")?;
+        }
         let manager = SqliteConnectionManager::file(path);
         let pool = r2d2::Pool::new(manager).context("Failed to create DB pool.")?;
-        Ok(Self { pool })
+        let db = Self { pool };
+        db.init_schema()?;
+        Ok(db)
+    }
+
+    fn init_schema(&self) -> Result<()> {
+        let conn = self.get_conn()?;
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS knowledge (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                category    TEXT NOT NULL,
+                content     TEXT NOT NULL,
+                tags        TEXT NOT NULL DEFAULT '',
+                timestamp   TEXT NOT NULL,
+                origin_agent TEXT NOT NULL DEFAULT 'unknown'
+            );
+            CREATE INDEX IF NOT EXISTS idx_knowledge_category ON knowledge(category);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_agent ON knowledge(origin_agent);",
+        )
+        .context("Failed to initialize schema")?;
+        Ok(())
     }
 
     pub fn get_conn(&self) -> Result<r2d2::PooledConnection<SqliteConnectionManager>> {

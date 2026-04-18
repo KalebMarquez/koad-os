@@ -48,55 +48,15 @@ pub async fn handle_intel_action(
                 crate::cli::MemoryCategory::Fact { text, tags } => ("fact", text, tags),
                 crate::cli::MemoryCategory::Learning { text, tags } => ("learning", text, tags),
             };
-
-            let session_id = env::var("KOAD_SESSION_ID")
-                .context("KOAD_SESSION_ID not set. Please boot an agent first.")?;
-            let mut client = AdminClient::connect(config.network.citadel_grpc_addr.clone())
-                .await
-                .map_err(|e| {
-                    map_connect_err("KoadOS Citadel", &config.network.citadel_grpc_addr, e)
-                })
-                .map_err(anyhow::Error::from)?;
-
-            client
-                .commit_knowledge(crate::utils::authenticated_request(
-                    CommitKnowledgeRequest {
-                        context: context.clone(),
-                        session_id,
-                        category: cat_str.to_string(),
-                        content: text,
-                        tags: tags.unwrap_or_default(),
-                    },
-                ))
-                .await
+            db.remember(cat_str, &text, tags, 3, agent_name)
                 .context("Commit failed")?;
-
-            println!("Memory updated via Citadel.");
+            println!("\x1b[32m[COMMITTED]\x1b[0m {} stored to memory bank.", cat_str);
         }
         IntelAction::Ponder { text, tags } => {
-            let session_id = env::var("KOAD_SESSION_ID")
-                .context("KOAD_SESSION_ID not set. Please boot an agent first.")?;
-            let mut client = AdminClient::connect(config.network.citadel_grpc_addr.clone())
-                .await
-                .map_err(|e| {
-                    map_connect_err("KoadOS Citadel", &config.network.citadel_grpc_addr, e)
-                })
-                .map_err(anyhow::Error::from)?;
-
-            client
-                .commit_knowledge(crate::utils::authenticated_request(
-                    CommitKnowledgeRequest {
-                        context: context.clone(),
-                        session_id,
-                        category: "pondering".to_string(),
-                        content: text,
-                        tags: format!("persona-journal,{}", tags.unwrap_or_default()),
-                    },
-                ))
-                .await
+            let tag_str = format!("persona-journal,{}", tags.unwrap_or_default());
+            db.remember("pondering", &text, Some(tag_str), 3, agent_name)
                 .context("Commit failed")?;
-
-            println!("Reflection recorded via Citadel.");
+            println!("\x1b[32m[COMMITTED]\x1b[0m Reflection recorded to memory bank.");
         }
         IntelAction::Guide { topic } => {
             crate::handlers::guide::handle_guide_action(topic, config).await?;

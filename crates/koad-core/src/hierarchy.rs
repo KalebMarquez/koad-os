@@ -56,6 +56,14 @@ impl HierarchyManager {
         WorkspaceLevel::LevelSystem
     }
 
+    /// Returns the rank string for a named agent from the identity config, if registered.
+    pub fn agent_rank(&self, agent_name: &str) -> Option<String> {
+        self.config
+            .identities
+            .get(&agent_name.to_lowercase())
+            .map(|id| id.rank.clone())
+    }
+
     /// Validates if an agent has permission to operate at a specific [`WorkspaceLevel`].
     pub fn validate_access(&self, agent_rank: &str, requested_level: WorkspaceLevel) -> bool {
         match requested_level {

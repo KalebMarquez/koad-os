@@ -148,13 +148,12 @@ impl CitadelSession for CitadelSessionService {
         let project_path = std::path::Path::new(&req.project_root);
         let resolved_level = self.hierarchy.resolve_level(project_path);
 
-        let agent_rank = if agent_name.to_lowercase() == "tyr" {
-            "Captain"
-        } else {
-            "Crew"
-        };
+        let agent_rank = self
+            .hierarchy
+            .agent_rank(agent_name)
+            .unwrap_or_else(|| "Crew".to_string());
 
-        if !self.hierarchy.validate_access(agent_rank, resolved_level) {
+        if !self.hierarchy.validate_access(&agent_rank, resolved_level) {
             return Err(Status::permission_denied(format!(
                 "RANK_INSUFFICIENT: Agent '{}' (Rank: {}) cannot operate at Level {:?}",
                 agent_name, agent_rank, resolved_level

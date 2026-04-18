@@ -115,22 +115,26 @@ pub async fn handle_boot_command(opts: BootOptions, config: &KoadConfig) -> Resu
     match citadel_connect_result {
         Ok(mut citadel) => {
             let context = Some(crate::utils::get_trace_context(&agent, 3));
-            match citadel
-                .create_lease(LeaseRequest {
-                    context: context.clone(),
-                    agent_name: agent.clone(),
-                    project_root: current_dir.to_string_lossy().to_string(),
-                    force,
-                    body_id: body_id.clone(),
-                    driver_id: "gemini-cli".to_string(),
-                    metrics: Some(TurnMetrics {
-                        input_tokens: 0,
-                        output_tokens: estimated_tokens,
-                        thinking_tokens: 0,
-                        tool_calls: 0,
-                    }),
-                })
-                .await
+            let mut lease_req = tonic::Request::new(LeaseRequest {
+                context: context.clone(),
+                agent_name: agent.clone(),
+                project_root: current_dir.to_string_lossy().to_string(),
+                force,
+                body_id: body_id.clone(),
+                driver_id: "claude-code".to_string(),
+                metrics: Some(TurnMetrics {
+                    input_tokens: 0,
+                    output_tokens: estimated_tokens,
+                    thinking_tokens: 0,
+                    tool_calls: 0,
+                }),
+            });
+            if let Ok(actor_val) = agent.parse() {
+                lease_req.metadata_mut().insert("x-actor", actor_val);
+            }
+            lease_req.metadata_mut().insert("x-session-id", "BOOT".parse().unwrap());
+            lease_req.metadata_mut().insert("x-session-token", "NONE".parse().unwrap());
+            match citadel.create_lease(lease_req).await
             {
                 Ok(lease_resp) => {
                     session_id = lease_resp.into_inner().session_id;
